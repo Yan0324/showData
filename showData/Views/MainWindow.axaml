@@ -1,0 +1,38 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:showData.ViewModels"
+        xmlns:views="using:showData.Views"
+        x:Class="showData.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Width="1200" Height="800"
+        MinWidth="1000" MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        WindowDecorations="None"
+        CanResize="False"
+        Background="#F5F7FA"
+        Title="WeighSense">
+    <Grid>
+        <TabControl SelectedIndex="{Binding SelectedTab}" Margin="8">
+            <TabItem Header="测试运行">
+                <views:TestRunView DataContext="{Binding TestRun}"/>
+            </TabItem>
+            <TabItem Header="测量记录">
+                <views:RecordsView DataContext="{Binding Records}"/>
+            </TabItem>
+            <TabItem Header="稳定性分析">
+                <views:AnalysisView DataContext="{Binding Analysis}"/>
+            </TabItem>
+            <TabItem Header="设置">
+                <views:SettingsView DataContext="{Binding Settings}"/>
+            </TabItem>
+        </TabControl>
+
+        <!-- 无系统标题栏；右上角保留退出/重启入口 -->
+        <StackPanel Orientation="Horizontal" Spacing="6"
+                    HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,6,14,0">
+            <Button Content="重启" Command="{Binding RestartCommand}" Padding="12,4" FontSize="12"/>
+            <Button Content="退出" Command="{Binding ExitCommand}" Padding="12,4" FontSize="12"/>
+        </StackPanel>
+    </Grid>
+</Window>

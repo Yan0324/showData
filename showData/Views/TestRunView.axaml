@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:showData.ViewModels"
+             xmlns:models="using:showData.Models"
+             xmlns:controls="using:showData.Controls"
+             x:Class="showData.Views.TestRunView"
+             x:DataType="vm:TestRunViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="12" RowSpacing="10">
+        <Border Grid.Row="0" Background="#F3F6FB" CornerRadius="8" Padding="12">
+            <Grid ColumnDefinitions="Auto,240,Auto,Auto,Auto,*" ColumnSpacing="12">
+                <TextBlock Text="产品" VerticalAlignment="Center" Foreground="#64748B"/>
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Products}"
+                          SelectedItem="{Binding SelectedProduct}" IsEnabled="{Binding IsNotRunning}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="models:TestStandard">
+                            <TextBlock Text="{Binding Name}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="2" Content="开始记录" Command="{Binding StartCommand}"
+                        IsEnabled="{Binding IsNotRunning}" Background="#1D4ED8" Foreground="White" Padding="18,6"/>
+                <Button Grid.Column="3" Content="停止" Command="{Binding StopCommand}"
+                        IsEnabled="{Binding IsRunning}" Padding="18,6"/>
+                <ProgressBar Grid.Column="4" Width="160" Height="10" Minimum="0" Maximum="100"
+                             Value="{Binding ProgressValue}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="{Binding ProgressText}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding StatusText}" Foreground="#475569" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="2*,*" ColumnSpacing="10">
+            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12">
+                <Grid RowDefinitions="Auto,*">
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <TextBlock Text="{Binding CurrentWeightText}" FontSize="42" FontWeight="Bold" Foreground="#1F3864"/>
+                        <Border Background="#E2E8F0" CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding VerdictText}" Foreground="#334155" FontWeight="SemiBold"/>
+                        </Border>
+                    </StackPanel>
+                    <controls:CurveChart Grid.Row="1" Points="{Binding CurvePoints}" TargetMg="{Binding TargetMg}" Margin="0,8,0,0"/>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" RowSpacing="10">
+                    <TextBlock Text="本次统计" FontWeight="SemiBold" Foreground="#1F3864" FontSize="15"/>
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="均值 μ" Foreground="#64748B"/>
+                        <TextBlock Grid.Column="1" Text="{Binding MeanText}" FontWeight="SemiBold"/>
+                    </Grid>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="标准差 σ" Foreground="#64748B"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StdText}" FontWeight="SemiBold"/>
+                    </Grid>
+                    <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="极差 R" Foreground="#64748B"/>
+                        <TextBlock Grid.Column="1" Text="{Binding RangeText}" FontWeight="SemiBold"/>
+                    </Grid>
+                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="偏差 e" Foreground="#64748B"/>
+                        <TextBlock Grid.Column="1" Text="{Binding BiasText}" FontWeight="SemiBold"/>
+                    </Grid>
+                    <Grid Grid.Row="5" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="判定" Foreground="#64748B"/>
+                        <TextBlock Grid.Column="1" Text="{Binding VerdictText}" FontWeight="Bold"/>
+                    </Grid>
+                    <Grid Grid.Row="6" ColumnDefinitions="*,Auto">
+                        <TextBlock Text="样本数" Foreground="#64748B"/>
+                        <TextBlock Grid.Column="1" Text="{Binding CountText}" FontWeight="SemiBold"/>
+                    </Grid>
+                    <TextBlock Grid.Row="7" Text="统计只描述数据；传感器精度由人工结合曲线与趋势判断。"
+                               Foreground="#94A3B8" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Bottom"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10" Height="210">
+            <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="140,90,100,100,100,*" Margin="4,0,4,6">
+                    <TextBlock Text="时间" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="1" Text="参考重量" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="2" Text="实际重量" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="3" Text="偏差" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="4" Text="稳定时长" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="5" Text="状态" Foreground="#64748B" FontSize="12"/>
+                </Grid>
+                <ListBox Grid.Row="1" ItemsSource="{Binding Recent}" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MeasurementRow">
+                            <Grid ColumnDefinitions="140,90,100,100,100,*">
+                                <TextBlock Text="{Binding TimeText}" FontSize="12"/>
+                                <TextBlock Grid.Column="1" Text="{Binding StandardText}" FontSize="12"/>
+                                <TextBlock Grid.Column="2" Text="{Binding WeightText}" FontSize="12"/>
+                                <TextBlock Grid.Column="3" Text="{Binding DeviationText}" FontSize="12"/>
+                                <TextBlock Grid.Column="4" Text="{Binding StableText}" FontSize="12"/>
+                                <TextBlock Grid.Column="5" Text="{Binding StatusText}" FontSize="12"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

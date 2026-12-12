@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "criteria": {
+    "sigmaLimitG": 0.02,
+    "rangeLimitG": 0.05,
+    "minSamples": 30,
+    "emptyDetectMs": 3000,
+    "stableBandMg": 20,
+    "stableWindowMs": 200,
+    "holdAfterStableMs": 200,
+    "slopeLimitMgS": 50,
+    "maxMeasureMs": 5000,
+    "startWeightMg": 500
+  },
+  "standards": [
+    {
+      "id": "P1",
+      "name": "产品 A",
+      "nominalG": 5,
+      "toleranceG": 0.1,
+      "repeatCount": 1,
+      "enabled": true
+    },
+    {
+      "id": "P2",
+      "name": "产品 B",
+      "nominalG": 10,
+      "toleranceG": 0.2,
+      "repeatCount": 1,
+      "enabled": true
+    },
+    {
+      "id": "P3",
+      "name": "产品 C",
+      "nominalG": 100,
+      "toleranceG": 0.5,
+      "repeatCount": 1,
+      "enabled": true
+    }
+  ]
+}

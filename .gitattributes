@@ -1,0 +1,28 @@
+* text=auto
+
+# Source / docs: normalize to LF in the repository
+*.cs      text diff=csharp
+*.axaml   text
+*.csproj  text
+*.slnx    text
+*.json    text
+*.md      text
+*.py      text
+*.cpp     text
+*.h       text
+*.ps1     text
+*.txt     text
+
+# Shell scripts and systemd units must keep LF so they run on Linux
+*.sh       text eol=lf
+*.service  text eol=lf
+
+# Windows-only scripts
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+
+# Binary assets
+*.png  binary
+*.ico  binary
+*.pdf  binary
+*.docx binary

@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:showData.ViewModels"
+             xmlns:controls="using:showData.Controls"
+             x:Class="showData.Views.RecordsView"
+             x:DataType="vm:RecordsViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="12" RowSpacing="10">
+        <Border Background="#F3F6FB" CornerRadius="8" Padding="12">
+            <StackPanel Spacing="8">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="产品" VerticalAlignment="Center" Foreground="#64748B"/>
+                    <ComboBox ItemsSource="{Binding ProductFilters}" SelectedItem="{Binding SelectedProductFilter}"
+                              Width="170" VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProductFilterItem">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="日期" VerticalAlignment="Center" Foreground="#64748B" Margin="8,0,0,0"/>
+                    <DatePicker SelectedDate="{Binding FromDate}" Width="140" VerticalAlignment="Center"
+                                YearFormat="yyyy" MonthFormat="MM" DayFormat="dd"/>
+                    <TextBlock Text="至" VerticalAlignment="Center" Foreground="#64748B"/>
+                    <DatePicker SelectedDate="{Binding ToDate}" Width="140" VerticalAlignment="Center"
+                                YearFormat="yyyy" MonthFormat="MM" DayFormat="dd"/>
+                    <Button Content="查询" Command="{Binding RefreshCommand}" Padding="14,5"/>
+                    <Button Content="今天" Command="{Binding TodayCommand}" Padding="12,5"/>
+                    <Button Content="近7天" Command="{Binding Last7DaysCommand}" Padding="12,5"/>
+                    <Button Content="全部" Command="{Binding AllCommand}" Padding="12,5"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Summary}" Foreground="#475569" FontSize="12"/>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10">
+            <Grid RowDefinitions="Auto,*">
+                <Grid ColumnDefinitions="150,110,90,90,90,80,70,*" Margin="4,0,4,6">
+                    <TextBlock Text="时间" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="1" Text="产品" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="2" Text="参考重量" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="3" Text="实际重量" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="4" Text="偏差" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="5" Text="稳定时长" Foreground="#64748B" FontSize="12"/>
+                    <TextBlock Grid.Column="6" Text="状态" Foreground="#64748B" FontSize="12"/>
+                </Grid>
+                <ListBox Grid.Row="1" ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" Background="Transparent">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MeasurementRow">
+                            <Grid ColumnDefinitions="150,110,90,90,90,80,70,*">
+                                <TextBlock Text="{Binding TimeText}" FontSize="12"/>
+                                <TextBlock Grid.Column="1" Text="{Binding ProductText}" FontSize="12"/>
+                                <TextBlock Grid.Column="2" Text="{Binding StandardText}" FontSize="12"/>
+                                <TextBlock Grid.Column="3" Text="{Binding WeightText}" FontSize="12"/>
+                                <TextBlock Grid.Column="4" Text="{Binding DeviationText}" FontSize="12"/>
+                                <TextBlock Grid.Column="5" Text="{Binding StableText}" FontSize="12"/>
+                                <TextBlock Grid.Column="6" Text="{Binding StatusText}" FontSize="12"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="2" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10" Height="240">
+            <Grid ColumnDefinitions="2*,*" ColumnSpacing="10">
+                <controls:CurveChart Points="{Binding SelectedCurve}" TargetMg="{Binding SelectedTargetMg}"/>
+                <StackPanel Grid.Column="1" Margin="8" Spacing="8">
+                    <TextBlock Text="记录详情" FontWeight="SemiBold" Foreground="#1F3864"/>
+                    <TextBlock Text="{Binding DetailText}" TextWrapping="Wrap" Foreground="#475569" FontSize="12" LineHeight="20"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

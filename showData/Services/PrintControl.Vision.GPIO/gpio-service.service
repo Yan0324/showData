@@ -1,0 +1,16 @@
+[Unit]
+Description=PrintControl Vision GPIO Service
+After=network.target
+
+[Service]
+Type=simple
+User=qt
+WorkingDirectory=/home/qt/services/PrintControl.Vision.GPIO
+ExecStart=/home/qt/services/PrintControl.Vision.GPIO/build/GPIOService
+Restart=always
+# 放宽重启间隔：PCH GPIO（INT344B）偶发启动时序问题会导致快速失败，
+# RestartSec 过小会触发 systemd "Start request repeated too quickly" 而永久放弃。
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

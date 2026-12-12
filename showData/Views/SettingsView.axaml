@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:showData.ViewModels"
+             xmlns:models="using:showData.Models"
+             x:Class="showData.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="16" Spacing="12">
+            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="采集设置" FontSize="16" FontWeight="SemiBold" Foreground="#1F3864"/>
+                    <Grid ColumnDefinitions="160,360" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+                        <TextBlock Text="采集模式" VerticalAlignment="Center" Foreground="#475569"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"/>
+                        <TextBlock Grid.Row="1" Text="传感器名称" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SensorName}"/>
+                        <TextBlock Grid.Row="2" Text="PLC IP 地址" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding IpAddress}"/>
+                        <TextBlock Grid.Row="3" Text="端口" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PortText}" Width="120" HorizontalAlignment="Left"/>
+                        <TextBlock Grid.Row="4" Text="触发方式" VerticalAlignment="Center" Foreground="#475569"/>
+                        <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding TriggerMode}"
+                                  Width="160" HorizontalAlignment="Left"/>
+                        <TextBlock Grid.Row="5" Text="GPIO REP 监听地址" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding TriggerEndpoint}"/>
+                        <TextBlock Grid.Row="6" Text="只接受输入口（可空）" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding TriggerPinName}" Width="160" HorizontalAlignment="Left"/>
+                    </Grid>
+                    <TextBlock Text="GPIO 触发：本程序 bind 上面的地址作为 REP；GPIO 服务配置里的 zmq.trigger_request_endpoint 必须指向同一地址（默认 tcp://127.0.0.1:5570）。"
+                               Foreground="#94A3B8" FontSize="12" TextWrapping="Wrap"/>
+                    <Button Content="保存采集设置" Command="{Binding SaveCommand}" Width="130" HorizontalAlignment="Left"
+                            Background="#1D4ED8" Foreground="White" Padding="16,6"/>
+                    <TextBlock Text="切换 Simulator / ModbusTcp 后需重启程序生效。" Foreground="#94A3B8" FontSize="12"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="产品与参考重量" FontSize="16" FontWeight="SemiBold" Foreground="#1F3864"/>
+                    <TextBlock Text="每个产品维护一个参考重量和公差；称重数据按产品分类统计。参考重量由你手动输入。"
+                               Foreground="#475569" TextWrapping="Wrap"/>
+
+                    <Grid ColumnDefinitions="2*,1*" ColumnSpacing="16">
+                        <Border BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6">
+                            <ListBox ItemsSource="{Binding Products}" SelectedItem="{Binding SelectedProduct}"
+                                     Height="190" Background="Transparent">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="models:TestStandard">
+                                        <TextBlock Text="{Binding DisplayName}" FontSize="13"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+
+                        <StackPanel Grid.Column="1" Spacing="8">
+                            <TextBlock Text="产品名称" Foreground="#64748B" FontSize="12"/>
+                            <TextBox Text="{Binding ProductName}"/>
+                            <TextBlock Text="参考重量（g）" Foreground="#64748B" FontSize="12"/>
+                            <TextBox Text="{Binding ProductNominalText}"/>
+                            <TextBlock Text="公差（g）" Foreground="#64748B" FontSize="12"/>
+                            <TextBox Text="{Binding ProductToleranceText}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                <Button Content="新增" Command="{Binding AddProductCommand}" Padding="12,5"/>
+                                <Button Content="保存修改" Command="{Binding UpdateProductCommand}" Padding="12,5"/>
+                                <Button Content="删除" Command="{Binding DeleteProductCommand}" Padding="12,5"/>
+                            </StackPanel>
+                            <Button Content="保存全部产品" Command="{Binding SaveProductsCommand}" Padding="12,5"
+                                    HorizontalAlignment="Left" Background="#1D4ED8" Foreground="White"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="配置文件" FontSize="16" FontWeight="SemiBold" Foreground="#1F3864"/>
+                    <TextBlock Text="产品、参考重量、公差和判据都保存在 JSON 文件中，保存后 500 ms 内热加载。"
+                               Foreground="#475569" TextWrapping="Wrap"/>
+                    <TextBox Text="{Binding StandardsPath}" IsReadOnly="True"/>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button Content="打开配置文件" Command="{Binding OpenStandardsCommand}" Padding="14,6"/>
+                        <Button Content="重新加载" Command="{Binding ReloadStandardsCommand}" Padding="14,6"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

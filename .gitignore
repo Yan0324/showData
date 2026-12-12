@@ -1,0 +1,28 @@
+# Build output
+bin/
+obj/
+publish/
+dist/
+.vs/
+[Dd]ebug/
+[Rr]elease/
+TestResults/
+
+# Runtime data / local config (root only: keeps sample configs in src)
+/data/
+/config/
+
+# IDE / machine-specific
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+
+# Docs exports generated locally
+docs/ui*.png

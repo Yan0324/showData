@@ -1,0 +1,58 @@
+{
+  "chipset": "legacy",
+  "database_path": "/home/qt/run/main.db",
+  "gpio_chip": 0,
+  "defaults": {
+    "input_mode": "polling",
+    "event_debounce_ms": 20,
+    "polling": {
+      "debounce_ms": 50,
+      "polling_interval_ms": 10,
+      "state_publish_interval_ms": 1000
+    },
+    "outputs_common": {
+      "active_high": false,
+      "default_on": false,
+      "command_delay_ms": 0,
+      "hold_ms": 20
+    },
+    "zmq": {
+      "trigger_request_endpoint": "tcp://127.0.0.1:5570",
+      "trigger_ack_timeout_ms": 100,
+      "done_request_endpoint": "tcp://127.0.0.1:5585",
+      "control_subscriber_endpoint": "tcp://127.0.0.1:5566",
+      "topic_server_control": "server/control/",
+      "input_event_publish_bind_endpoint": "tcp://*:5577",
+      "port_state_publish_bind_endpoint": "tcp://*:5578",
+      "output_command_bind_endpoint": "tcp://*:5571",
+      "control_rep_bind_endpoint": "tcp://*:5584",
+      "request_timeout_ms": 3000
+    },
+    "signal_order": ["ok", "alarm", "spray", "reject"],
+    "busy_response": "reject"
+  },
+  "chipset_presets": {
+    "legacy": {
+      "input_mode": "polling",
+      "input_lines": [48, 49, 50, 51],
+      "input_names": ["I1", "I2", "I3", "I4"],
+      "output_lines": [52, 53, 54, 55],
+      "output_names": ["O5", "O6", "O7", "O8"]
+    },
+    "new": {
+      "input_mode": "polling",
+      "input_lines": [75, 74, 73, 72],
+      "input_names": ["I1", "I2", "I3", "I4"],
+      "output_lines": [71, 70, 76, 44],
+      "output_names": ["O5", "O6", "O7", "O8"]
+    }
+  },
+  "runtime": {
+    "mock_mode": false
+  },
+  "logging": {
+    "dir": "/home/qt/logs/gpio",
+    "level": "info",
+    "retention_days": 0
+  }
+}

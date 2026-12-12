@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="showData/showData.csproj" />
+  <Project Path="showData.Tests/showData.Tests.csproj" />
+</Solution>
