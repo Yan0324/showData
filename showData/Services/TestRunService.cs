@@ -2,7 +2,7 @@ using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using showData.Models;
 using showData.Services.Gpio;
-using showData.Services.Plc;
+using showData.Services.Sensor;
 using showData.Services.Storage;
 
 namespace showData.Services;
@@ -16,43 +16,40 @@ public sealed class TestRunProgress
 }
 
 /// <summary>
-/// 连续产品称重：
-/// - Weight 模式：等待重量上升到起称阈值后测量；
-/// - Gpio 模式：等待 GPIO 服务经 ZMQ REP 上报的 gpio/input/trigger，收到后立即测量。
-/// 记录完成并等产品取下后才接收下一次触发。
+/// 按信号连续记录（只记录原始曲线，不做稳定性判定）：
+/// - 每个信号开一段，下一信号到达时把上一段收尾（B 方案：段 = 本信号到下一信号）；
+/// - 无新信号超过空闲超时（默认 2 s）时收尾当前段；
+/// - 落库在单独的写队列里异步做，信号处理只登记时刻，不等待、不丢弃。
 /// </summary>
 public sealed class TestRunService
 {
-    private readonly MeasurementEngine _engine;
+    private sealed record SignalInfo(DateTimeOffset At, string Name, string RequestId);
+
     private readonly MeasurementRepository _repo;
     private readonly StandardConfigService _standards;
-    private readonly IPlcClient _plc;
+    private readonly ISensorClient _sensor;
     private readonly AcquisitionService _acquisition;
     private readonly AppConfigService _config;
     private readonly ILogger<TestRunService> _logger;
-    private readonly Channel<GpioTriggerEvent> _triggers = Channel.CreateBounded<GpioTriggerEvent>(1);
-    private readonly object _triggerGate = new();
-    private bool _busy;
-    private bool _pending;
+    private readonly Channel<SignalInfo> _signals = Channel.CreateUnbounded<SignalInfo>();
+    private readonly object _gate = new();
     private CancellationTokenSource? _cts;
     private Task? _runTask;
 
     public event EventHandler<TestRunProgress>? ProgressChanged;
     public event EventHandler<Measurement>? MeasurementCompleted;
-    public event EventHandler<(TestStandard Product, int Count, double Mean, double Std, double Range, double Bias, bool Passed)>? SessionCompleted;
+    public event EventHandler<int>? SessionCompleted;
 
     public bool IsRunning => _runTask is { IsCompleted: false };
 
     public bool IsGpioMode => string.Equals(_config.Config.Trigger.Mode, "Gpio", StringComparison.OrdinalIgnoreCase);
 
-    public TestRunService(MeasurementEngine engine, MeasurementRepository repo,
-        StandardConfigService standards, IPlcClient plc, AcquisitionService acquisition,
-        AppConfigService config, ILogger<TestRunService> logger)
+    public TestRunService(MeasurementRepository repo, StandardConfigService standards,
+        ISensorClient sensor, AcquisitionService acquisition, AppConfigService config, ILogger<TestRunService> logger)
     {
-        _engine = engine;
         _repo = repo;
         _standards = standards;
-        _plc = plc;
+        _sensor = sensor;
         _acquisition = acquisition;
         _config = config;
         _logger = logger;
@@ -61,11 +58,9 @@ public sealed class TestRunService
     public void Start(TestStandard product)
     {
         if (IsRunning) return;
-        lock (_triggerGate)
+        lock (_gate)
         {
-            _busy = false;
-            _pending = false;
-            while (_triggers.Reader.TryRead(out _)) { }
+            while (_signals.Reader.TryRead(out _)) { }
         }
 
         _acquisition.SetEnabled(true);
@@ -76,127 +71,92 @@ public sealed class TestRunService
     public async Task StopAsync()
     {
         _cts?.Cancel();
-        _engine.Cancel();
-        if (_plc is SimulatedPlcClient sim) sim.Remove();
         if (_runTask is not null)
         {
             try { await _runTask; } catch (OperationCanceledException) { }
         }
 
-        lock (_triggerGate)
+        lock (_gate)
         {
-            _busy = false;
-            _pending = false;
-            while (_triggers.Reader.TryRead(out _)) { }
+            while (_signals.Reader.TryRead(out _)) { }
         }
 
         _acquisition.SetEnabled(false);
     }
 
     /// <summary>
-    /// GPIO 触发入口：只做快速受理判断，立即返回；真正测量在 RunAsync 中执行。
+    /// 信号入口：只把信号时刻放进队列，立即返回。
+    /// 记录期间一律受理（不再有 busy）；未开始记录时返回 Ignored。
     /// </summary>
     public TriggerAcceptStatus TryTrigger(GpioTriggerEvent trigger)
     {
         if (!IsGpioMode) return TriggerAcceptStatus.Ignored;
-        lock (_triggerGate)
+        lock (_gate)
         {
             if (!IsRunning || _cts?.IsCancellationRequested == true) return TriggerAcceptStatus.Ignored;
-            if (_busy || _pending) return TriggerAcceptStatus.Busy;
-            _pending = true;
-            if (_triggers.Writer.TryWrite(trigger)) return TriggerAcceptStatus.Accepted;
-            _pending = false;
-            return TriggerAcceptStatus.Busy;
+            var name = string.IsNullOrWhiteSpace(trigger.PinName) ? "GPIO" : trigger.PinName;
+            _signals.Writer.TryWrite(new SignalInfo(DateTimeOffset.Now, name, trigger.RequestId));
+            return TriggerAcceptStatus.Accepted;
         }
     }
 
     private async Task RunAsync(TestStandard product, CancellationToken ct)
     {
-        var criteria = _standards.Criteria;
-        var gpioMode = IsGpioMode;
         var sessionId = await _repo.CreateSessionAsync(1, product.Id, 0, ct);
-        var collected = new List<Measurement>();
+        var idleTimeout = TimeSpan.FromMilliseconds(Math.Max(100, _config.Config.Capture.IdleTimeoutMs));
+        var segmenter = new SignalSegmenter(idleTimeout);
+        var writes = Channel.CreateUnbounded<Measurement>(new UnboundedChannelOptions { SingleReader = true });
+        var writer = Task.Run(() => WriteLoopAsync(writes.Reader));
+        var completed = 0;
+
+        using var weightCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var weightWatcher = IsGpioMode ? null : Task.Run(() => WatchWeightAsync(product, weightCts.Token));
+
+        void Close((DateTimeOffset Start, DateTimeOffset End)? range)
+        {
+            if (range is not { } r) return;
+            var samples = _acquisition.GetSamples(r.Start, r.End);
+            var emptyThreshold = _standards.Criteria.StartWeightMg;
+            var measurement = CurveRecordBuilder.Build(sessionId, product, r.Start, r.End, samples, emptyThreshold);
+            writes.Writer.TryWrite(measurement);
+            Interlocked.Increment(ref completed);
+        }
+
         try
         {
+            Report(product, 0, IsGpioMode ? "等待信号…" : "等待产品到位…");
             while (!ct.IsCancellationRequested)
             {
-                GpioTriggerEvent? trigger = null;
-                if (gpioMode)
+                if (segmenter.OpenStart is null)
                 {
-                    Report(product, collected.Count, "等待 GPIO 触发…");
-                    try
-                    {
-                        trigger = await _triggers.Reader.ReadAsync(ct);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        break;
-                    }
-
-                    lock (_triggerGate)
-                    {
-                        _pending = false;
-                        _busy = true;
-                    }
-
-                    Report(product, collected.Count, $"GPIO 触发 {trigger.PinName}，测量中…");
-                    if (_plc is SimulatedPlcClient simGpio) simGpio.Place(product.NominalMg);
-                }
-                else
-                {
-                    Report(product, collected.Count, "等待产品到位…");
-                    while (!ct.IsCancellationRequested && _acquisition.LastReading.WeightMg < criteria.StartWeightMg)
-                    {
-                        if (_plc is SimulatedPlcClient sim && !sim.HasProduct)
-                        {
-                            sim.Place(product.NominalMg);
-                        }
-
-                        await Task.Delay(20, ct);
-                    }
+                    var signal = await _signals.Reader.ReadAsync(ct);
+                    segmenter.OnSignal(signal.At);
+                    Report(product, Volatile.Read(ref completed), $"收到信号（{signal.Name}），记录中…");
+                    continue;
                 }
 
-                if (ct.IsCancellationRequested) break;
-
-                var pre = _acquisition.GetRecent(500);
-                var options = BuildOptions(product, criteria);
-                var pending = _engine.StartCycle(product, options, pre);
-                if (!gpioMode) Report(product, collected.Count, "检测到产品，测量中…");
-
-                var timeout = Task.Delay(
-                    TimeSpan.FromMilliseconds(criteria.MaxMeasureMs + 3000), ct);
-                var finished = await Task.WhenAny(pending, timeout);
-                Measurement? measurement = finished == pending ? await pending : null;
-
-                if (measurement is null)
+                var deadline = segmenter.IdleDeadline!.Value;
+                var wait = deadline - DateTimeOffset.Now;
+                if (wait <= TimeSpan.Zero)
                 {
-                    _engine.Cancel();
-                    if (ct.IsCancellationRequested) break;
-                    measurement = new Measurement
-                    {
-                        SensorId = 1,
-                        StandardId = product.Id,
-                        NominalMg = product.NominalMg,
-                        WeightMg = _acquisition.LastReading.WeightMg,
-                        DeviationMg = _acquisition.LastReading.WeightMg - product.NominalMg,
-                        MeasuredAt = DateTimeOffset.Now,
-                        Status = MeasurementStatus.Unstable,
-                        QualityFlags = 1
-                    };
+                    Close(segmenter.OnIdle(DateTimeOffset.Now));
+                    Report(product, Volatile.Read(ref completed), "无新信号，本段已入库");
+                    continue;
                 }
 
-                measurement.SessionId = sessionId;
-                await _repo.InsertAsync(measurement, ct);
-                collected.Add(measurement);
-                MeasurementCompleted?.Invoke(this, measurement);
-                var source = trigger is null ? "" : $"（{trigger.PinName}）";
-                Report(product, collected.Count,
-                    $"{measurement.StatusText}{source}：{measurement.WeightMg / 1000.0:0.000} g，请取下产品");
-
-                if (_plc is SimulatedPlcClient sim2) sim2.Remove();
-                await WaitForUnloadAsync(criteria.StartWeightMg, ct);
-                lock (_triggerGate) _busy = false;
-                await Task.Delay(150, ct);
+                using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                waitCts.CancelAfter(wait);
+                try
+                {
+                    var signal = await _signals.Reader.ReadAsync(waitCts.Token);
+                    Close(segmenter.OnSignal(signal.At));
+                    Report(product, Volatile.Read(ref completed), $"收到信号（{signal.Name}），记录中…");
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    Close(segmenter.OnIdle(DateTimeOffset.Now));
+                    Report(product, Volatile.Read(ref completed), "无新信号，本段已入库");
+                }
             }
         }
         catch (OperationCanceledException)
@@ -209,49 +169,105 @@ public sealed class TestRunService
         }
         finally
         {
-            if (_plc is SimulatedPlcClient sim3) sim3.Remove();
-            lock (_triggerGate)
+            weightCts.Cancel();
+            if (weightWatcher is not null)
             {
-                _busy = false;
-                _pending = false;
-                while (_triggers.Reader.TryRead(out _)) { }
+                try { await weightWatcher; } catch (OperationCanceledException) { }
             }
 
-            _acquisition.SetEnabled(false);
-            var stats = AnalysisService.SessionStats(collected, product, criteria);
+            Close(segmenter.Flush(DateTimeOffset.Now));
+            writes.Writer.TryComplete();
+            await writer;
+
+            var total = Volatile.Read(ref completed);
             try
             {
-                await _repo.CompleteSessionAsync(sessionId, collected.Count, stats.Mean * 1000, stats.Std * 1000,
-                    stats.Range * 1000, stats.Bias * 1000, stats.Passed, CancellationToken.None);
+                await _repo.CompleteSessionAsync(sessionId, total, CancellationToken.None);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "会话统计保存失败");
             }
 
-            SessionCompleted?.Invoke(this, (product, collected.Count, stats.Mean, stats.Std, stats.Range, stats.Bias, stats.Passed));
+            lock (_gate)
+            {
+                while (_signals.Reader.TryRead(out _)) { }
+            }
+
+            _acquisition.SetEnabled(false);
+            SessionCompleted?.Invoke(this, total);
         }
     }
 
-    private async Task WaitForUnloadAsync(int startWeightMg, CancellationToken ct)
+    /// <summary>写队列：异步落库并通知界面，不占用采样/信号处理线程。</summary>
+    private async Task WriteLoopAsync(ChannelReader<Measurement> reader)
     {
-        var threshold = Math.Max(1, startWeightMg / 2);
-        while (!ct.IsCancellationRequested && _acquisition.LastReading.WeightMg >= threshold)
+        await foreach (var measurement in reader.ReadAllAsync())
         {
-            await Task.Delay(50, ct);
+            try
+            {
+                await _repo.InsertAsync(measurement, CancellationToken.None);
+                MeasurementCompleted?.Invoke(this, measurement);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "记录落库失败（{At}）", measurement.MeasuredAt);
+            }
         }
     }
 
-    private static JudgeOptions BuildOptions(TestStandard std, CriteriaConfig c) => new()
+    /// <summary>
+    /// 重量触发模式（仅开发/演示用）：重量上升越过起秤阈值时视为一个信号，回落到一半以下重新武装。
+    /// 模拟传感器下自动放置/取下，便于本地看曲线。
+    /// </summary>
+    private async Task WatchWeightAsync(TestStandard product, CancellationToken ct)
     {
-        StartWeightMg = c.StartWeightMg,
-        StableBandMg = std.StableBandMg is { } band ? (int)Math.Round(band) : c.StableBandMg,
-        StableWindowMs = std.StableWindowMs ?? c.StableWindowMs,
-        HoldAfterStableMs = c.HoldAfterStableMs,
-        SlopeLimitMgS = c.SlopeLimitMgS,
-        MaxMeasureMs = c.MaxMeasureMs,
-        EmptyDetectMs = c.EmptyDetectMs
-    };
+        var sim = _sensor as SimulatedSensorClient;
+        var inWeight = false;
+        var lastChange = DateTimeOffset.Now;
+        while (!ct.IsCancellationRequested)
+        {
+            var criteria = _standards.Criteria;
+            var threshold = Math.Max(1, criteria.StartWeightMg);
+            var release = Math.Max(1, threshold / 2);
+            var now = DateTimeOffset.Now;
+            var weight = _acquisition.LastReading.WeightMg;
+
+            if (!inWeight && weight >= threshold)
+            {
+                inWeight = true;
+                lastChange = now;
+                _signals.Writer.TryWrite(new SignalInfo(now, "重量", "weight"));
+            }
+            else if (inWeight && weight < release)
+            {
+                inWeight = false;
+                lastChange = now;
+            }
+
+            if (sim is not null)
+            {
+                if (inWeight && now - lastChange > TimeSpan.FromSeconds(1.0))
+                {
+                    sim.Remove();
+                }
+                else if (!inWeight && !sim.HasProduct && now - lastChange > TimeSpan.FromSeconds(1.2))
+                {
+                    sim.Place(product.NominalMg);
+                    lastChange = now;
+                }
+            }
+
+            try
+            {
+                await Task.Delay(20, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
 
     private void Report(TestStandard product, int completed, string message) =>
         ProgressChanged?.Invoke(this, new TestRunProgress

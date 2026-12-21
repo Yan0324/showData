@@ -10,24 +10,20 @@ public partial class MainViewModel : ViewModelBase
 {
     public TestRunViewModel TestRun { get; }
     public RecordsViewModel Records { get; }
-    public AnalysisViewModel Analysis { get; }
     public SettingsViewModel Settings { get; }
 
     [ObservableProperty] private int _selectedTab;
 
-    public MainViewModel(TestRunViewModel testRun, RecordsViewModel records,
-        AnalysisViewModel analysis, SettingsViewModel settings)
+    public MainViewModel(TestRunViewModel testRun, RecordsViewModel records, SettingsViewModel settings)
     {
         TestRun = testRun;
         Records = records;
-        Analysis = analysis;
         Settings = settings;
     }
 
     partial void OnSelectedTabChanged(int value)
     {
         if (value == 1) Records.RefreshCommand.Execute(null);
-        else if (value == 2) Analysis.RefreshCommand.Execute(null);
     }
 
     [RelayCommand]

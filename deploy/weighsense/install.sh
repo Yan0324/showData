@@ -113,19 +113,23 @@ write_default_config() {
         appsettings.json)
             cat >"$dest" <<'JSON'
 {
-  "plc": {
-    "mode": "ModbusTcp",
-    "sensorName": "传感器 A",
-    "capacityMg": 500000,
-    "resolutionMg": 10,
-    "ipAddress": "192.168.1.10",
-    "port": 502,
-    "unitId": 1,
-    "startAddress": 100,
-    "registerCount": 10,
-    "dataType": "Int16",
-    "wordOrder": "LowHigh",
-    "scale": 1.0,
+  "sensor": {
+    "mode": "ModbusRtu",
+    "sensorName": "称重传感器",
+    "capacityMg": 2000000,
+    "resolutionMg": 1000,
+    "portName": "/dev/ttyUSB0",
+    "baudRate": 9600,
+    "dataBits": 8,
+    "parity": "None",
+    "stopBits": "One",
+    "slaveId": 1,
+    "readTimeoutMs": 500,
+    "startAddress": 80,
+    "registerCount": 2,
+    "dataType": "Int32",
+    "wordOrder": "HighLow",
+    "scale": 1000.0,
     "pollIntervalMs": 20
   },
   "trigger": {

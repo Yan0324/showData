@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using showData.Models;
 
@@ -9,6 +10,8 @@ public sealed class AppConfigService
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
+        // 中文保持可读（否则保存后 appsettings.json 里全是 \uXXXX）
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         WriteIndented = true
     };
 
@@ -19,6 +22,12 @@ public sealed class AppConfigService
     {
         AppPaths.EnsureCreated();
         Load();
+    }
+
+    /// <summary>测试用：直接注入配置，不读写磁盘。</summary>
+    public AppConfigService(AppConfig config)
+    {
+        _config = config;
     }
 
     public AppConfig Config

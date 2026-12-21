@@ -16,6 +16,19 @@ public sealed class CriteriaConfig
     public int MaxMeasureMs { get; set; } = 5000;
     public int StartWeightMg { get; set; } = 500;
 
+    /// <summary>
+    /// 单次测量的兜底超时（ms）：触发后超过该时长仍拿不到测量结果，即取消测量并强制判「不稳定」落库。
+    /// 该兜底用于"判据一次都没被调用"的情形（例如传感器完全无应答、没有任何样本）。
+    /// 0 或负数 = 自动，取 <see cref="MaxMeasureMs"/> + 3000。
+    /// 手动设置时应不小于 <see cref="MaxMeasureMs"/>，否则会先于判据自身窗口超时。
+    /// </summary>
+    public int MeasureTimeoutMs { get; set; }
+
+    /// <summary>实际生效的兜底超时（ms）。</summary>
+    [JsonIgnore]
+    public int EffectiveMeasureTimeoutMs =>
+        MeasureTimeoutMs > 0 ? MeasureTimeoutMs : MaxMeasureMs + 3000;
+
     [JsonIgnore] public int SigmaLimitMg => (int)Math.Round(SigmaLimitG * 1000.0);
     [JsonIgnore] public int RangeLimitMg => (int)Math.Round(RangeLimitG * 1000.0);
 }

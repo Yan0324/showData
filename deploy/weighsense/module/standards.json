@@ -10,6 +10,7 @@
     "holdAfterStableMs": 200,
     "slopeLimitMgS": 50,
     "maxMeasureMs": 5000,
+    "measureTimeoutMs": 8000,
     "startWeightMg": 500
   },
   "standards": [

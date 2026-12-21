@@ -5,39 +5,128 @@
              x:Class="showData.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
     <ScrollViewer>
-        <StackPanel Margin="16" Spacing="12">
-            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+        <StackPanel Margin="22,18" Spacing="16">
+            <StackPanel Spacing="3"><TextBlock Text="设备与产品设置" FontSize="23" FontWeight="Bold" Foreground="#10233F"/><TextBlock Text="管理传感器连接、触发方式和产品参考信息" FontSize="12" Foreground="#8190A4"/></StackPanel>
+            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="22">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="采集设置" FontSize="16" FontWeight="SemiBold" Foreground="#1F3864"/>
-                    <Grid ColumnDefinitions="160,360" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
+                    <TextBlock Text="采集连接与信号" FontSize="16" FontWeight="SemiBold" Foreground="#10233F"/>
+                    <Grid ColumnDefinitions="155,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="10">
                         <TextBlock Text="采集模式" VerticalAlignment="Center" Foreground="#475569"/>
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}"
+                                  Width="160" HorizontalAlignment="Left"/>
+
                         <TextBlock Grid.Row="1" Text="传感器名称" VerticalAlignment="Center" Foreground="#475569"/>
                         <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SensorName}"/>
-                        <TextBlock Grid.Row="2" Text="PLC IP 地址" VerticalAlignment="Center" Foreground="#475569"/>
-                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding IpAddress}"/>
-                        <TextBlock Grid.Row="3" Text="端口" VerticalAlignment="Center" Foreground="#475569"/>
-                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PortText}" Width="120" HorizontalAlignment="Left"/>
-                        <TextBlock Grid.Row="4" Text="触发方式" VerticalAlignment="Center" Foreground="#475569"/>
-                        <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding TriggerMode}"
+
+                        <TextBlock Grid.Row="2" Text="串口" VerticalAlignment="Center" Foreground="#475569"/>
+                        <WrapPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                            <TextBox Text="{Binding PortName}" Width="180" PlaceholderText="COM3 或 /dev/ttyUSB0"/>
+                            <Button Content="刷新串口" Command="{Binding RefreshPortsCommand}" Padding="10,4"/>
+                        </WrapPanel>
+
+                        <TextBlock Grid.Row="3" Text="波特率" VerticalAlignment="Center" Foreground="#475569"/>
+                        <ComboBox Grid.Row="3" Grid.Column="1" ItemsSource="{Binding BaudRates}" SelectedItem="{Binding SelectedBaudRate}"
                                   Width="160" HorizontalAlignment="Left"/>
-                        <TextBlock Grid.Row="5" Text="GPIO REP 监听地址" VerticalAlignment="Center" Foreground="#475569"/>
-                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding TriggerEndpoint}"/>
-                        <TextBlock Grid.Row="6" Text="只接受输入口（可空）" VerticalAlignment="Center" Foreground="#475569"/>
-                        <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding TriggerPinName}" Width="160" HorizontalAlignment="Left"/>
+
+                        <TextBlock Grid.Row="4" Text="数据帧格式" VerticalAlignment="Center" Foreground="#475569"/>
+                        <WrapPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                            <ComboBox ItemsSource="{Binding DataBitsOptions}" SelectedItem="{Binding SelectedDataBits}" Width="70"/>
+                            <ComboBox ItemsSource="{Binding Parities}" SelectedItem="{Binding SelectedParity}" Width="100"/>
+                            <ComboBox ItemsSource="{Binding StopBitsOptions}" SelectedItem="{Binding SelectedStopBits}" Width="90"/>
+                            <TextBlock Text="数据位 / 校验 / 停止位" VerticalAlignment="Center" Foreground="#8190A4" FontSize="12"/>
+                        </WrapPanel>
+
+                        <TextBlock Grid.Row="5" Text="从站地址" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding SlaveIdText}" Width="100" HorizontalAlignment="Left"/>
+
+                        <TextBlock Grid.Row="6" Text="寄存器起始地址" VerticalAlignment="Center" Foreground="#475569"/>
+                        <WrapPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                            <TextBox Text="{Binding StartAddressText}" Width="100"/>
+                            <TextBlock Text="数量" VerticalAlignment="Center" Foreground="#64748B"/>
+                            <TextBox Text="{Binding RegisterCountText}" Width="80"/>
+                            <TextBlock Text="个（Y201 毛重：80 起 2 个）" VerticalAlignment="Center" Foreground="#8190A4" FontSize="12"/>
+                        </WrapPanel>
+
+                        <TextBlock Grid.Row="7" Text="数据类型 / 字序" VerticalAlignment="Center" Foreground="#475569"/>
+                        <WrapPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                            <ComboBox ItemsSource="{Binding DataTypes}" SelectedItem="{Binding SelectedDataType}" Width="110"/>
+                            <ComboBox ItemsSource="{Binding WordOrders}" SelectedItem="{Binding SelectedWordOrder}" Width="110"/>
+                        </WrapPanel>
+
+                        <TextBlock Grid.Row="8" Text="换算系数（mg/计数）" VerticalAlignment="Center" Foreground="#475569"/>
+                        <WrapPanel Grid.Row="8" Grid.Column="1" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                            <TextBox Text="{Binding ScaleText}" Width="100"/>
+                            <TextBlock Text="1 个计数 = 0.01 g 填 10；分度 1 g（本机 Y201）填 1000" VerticalAlignment="Center" Foreground="#8190A4" FontSize="12"/>
+                        </WrapPanel>
+
+                        <TextBlock Grid.Row="9" Text="采样周期 / 读取超时" VerticalAlignment="Center" Foreground="#475569"/>
+                        <WrapPanel Grid.Row="9" Grid.Column="1" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8">
+                            <TextBox Text="{Binding PollIntervalText}" Width="80"/>
+                            <TextBlock Text="ms（10~50）" VerticalAlignment="Center" Foreground="#8190A4" FontSize="12"/>
+                            <TextBox Text="{Binding ReadTimeoutText}" Width="80"/>
+                            <TextBlock Text="ms（读取超时）" VerticalAlignment="Center" Foreground="#8190A4" FontSize="12"/>
+                        </WrapPanel>
+
+                        <TextBlock Grid.Row="10" Text="触发方式" VerticalAlignment="Center" Foreground="#475569"/>
+                        <ComboBox Grid.Row="10" Grid.Column="1" ItemsSource="{Binding TriggerModes}" SelectedItem="{Binding TriggerMode}"
+                                  Width="160" HorizontalAlignment="Left"/>
+
+                        <TextBlock Grid.Row="11" Text="GPIO REP 监听地址" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="11" Grid.Column="1" Text="{Binding TriggerEndpoint}"/>
+
+                        <TextBlock Grid.Row="12" Text="只接受输入口（可空）" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="12" Grid.Column="1" Text="{Binding TriggerPinName}" Width="160" HorizontalAlignment="Left"/>
+
+                        <TextBlock Grid.Row="13" Text="GPIO 订阅地址（PUB）" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="13" Grid.Column="1" Text="{Binding TriggerSubscribeEndpoint}"/>
+
+                        <TextBlock Grid.Row="14" Text="无新信号收尾 (ms)" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="14" Grid.Column="1" Text="{Binding CaptureIdleMsText}" Width="160" HorizontalAlignment="Left"/>
+
+                        <TextBlock Grid.Row="15" Text="空转阈值 (mg)" VerticalAlignment="Center" Foreground="#475569"/>
+                        <TextBox Grid.Row="15" Grid.Column="1" Text="{Binding EmptyThresholdMgText}" Width="160" HorizontalAlignment="Left"/>
                     </Grid>
-                    <TextBlock Text="GPIO 触发：本程序 bind 上面的地址作为 REP；GPIO 服务配置里的 zmq.trigger_request_endpoint 必须指向同一地址（默认 tcp://127.0.0.1:5570）。"
-                               Foreground="#94A3B8" FontSize="12" TextWrapping="Wrap"/>
-                    <Button Content="保存采集设置" Command="{Binding SaveCommand}" Width="130" HorizontalAlignment="Left"
-                            Background="#1D4ED8" Foreground="White" Padding="16,6"/>
-                    <TextBlock Text="切换 Simulator / ModbusTcp 后需重启程序生效。" Foreground="#94A3B8" FontSize="12"/>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#8190A4" FontSize="12"
+                               Text="一段内最高重量低于「空转阈值」记为「空转」（空秤转了一圈），其余记「已记录」；只记录重量曲线，不做稳定性判定。重量触发模式下该阈值同时作为起秤阈值。"/>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#8190A4" FontSize="12"
+                               Text="每个信号开一段，下一个信号到达时把上一段收尾（段 = 本信号到下一个信号）；超过「无新信号收尾」仍没有新信号，则把当前段收尾入库。只记录重量曲线，不做稳定性判定。"/>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#8190A4" FontSize="12"
+                               Text="Y201 出厂默认：9600、8-n-1、站号 1，协议类型必须为 Modbus RTU（F7-01），CRC 校验项保持关闭。毛重固定为 40081-40082，32 位有符号、高字在前。20 ms 采样（50 Hz）建议把波特率提到 ≥19200，9600 时每次读大约 20 ms，只能勉强跟上。"/>
+
+                    <TextBlock TextWrapping="Wrap" Foreground="#B45309" FontSize="12"
+                               Text="RS485 单主站：若原 PLC 正在读这台变送器，必须先断开 PLC 的 485 接线（或改用 PLC 转发），否则两个主站会互相干扰。"/>
+
+                    <TextBlock Text="GPIO 触发：本程序 bind 上面的「REP 监听地址」作为上游（同一时刻只能有一个 REP，被视觉主控占用时会自动降级）；同时 connect「订阅地址」旁路接收输入事件，两条通道按 request_id 去重，可与视觉主控、自动供料并存。"
+                               Foreground="#8190A4" FontSize="12" TextWrapping="Wrap"/>
+
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="8">
+                        <Button Content="{Binding TestButtonText}" Command="{Binding ToggleTestReadCommand}" Padding="16,6"/>
+                        <Button Content="保存采集设置" Command="{Binding SaveCommand}" Background="#12A88E" Foreground="White" Padding="16,6"/>
+                    </WrapPanel>
+
+                    <!-- 测试读取：实时重量 + 本次统计 -->
+                    <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6"
+                            Padding="14,10" IsVisible="{Binding HasTestOutput}">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="{Binding TestLiveText}" FontSize="26" FontWeight="SemiBold" Foreground="#0F172A"/>
+                            <TextBlock Text="{Binding TestStatsText}" FontSize="12" Foreground="#475569" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="{Binding TestResultText}" Foreground="#475569" TextWrapping="Wrap" FontSize="12"/>
+                    <TextBlock Text="测试读取按上面填的参数直接读，不需要先保存；采集正在运行时复用采集线程的样本，不会抢串口。"
+                               Foreground="#8190A4" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="保存后需重启程序生效。" Foreground="#8190A4" FontSize="12"/>
                 </StackPanel>
             </Border>
 
-            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="22">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="产品与参考重量" FontSize="16" FontWeight="SemiBold" Foreground="#1F3864"/>
-                    <TextBlock Text="每个产品维护一个参考重量和公差；称重数据按产品分类统计。参考重量由你手动输入。"
+                    <TextBlock Text="产品与参考重量" FontSize="16" FontWeight="SemiBold" Foreground="#10233F"/>
+                    <TextBlock Text="维护产品名称、参考重量与公差。曲线按产品归档，参考重量显示为图表辅助线。"
                                Foreground="#475569" TextWrapping="Wrap"/>
 
                     <Grid ColumnDefinitions="2*,1*" ColumnSpacing="16">
@@ -59,28 +148,28 @@
                             <TextBox Text="{Binding ProductNominalText}"/>
                             <TextBlock Text="公差（g）" Foreground="#64748B" FontSize="12"/>
                             <TextBox Text="{Binding ProductToleranceText}"/>
-                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                            <WrapPanel Orientation="Horizontal" ItemSpacing="8" Margin="0,4,0,0" LineSpacing="8">
                                 <Button Content="新增" Command="{Binding AddProductCommand}" Padding="12,5"/>
                                 <Button Content="保存修改" Command="{Binding UpdateProductCommand}" Padding="12,5"/>
                                 <Button Content="删除" Command="{Binding DeleteProductCommand}" Padding="12,5"/>
-                            </StackPanel>
+                            </WrapPanel>
                             <Button Content="保存全部产品" Command="{Binding SaveProductsCommand}" Padding="12,5"
-                                    HorizontalAlignment="Left" Background="#1D4ED8" Foreground="White"/>
+                                    HorizontalAlignment="Left" Background="#12A88E" Foreground="White"/>
                         </StackPanel>
                     </Grid>
                 </StackPanel>
             </Border>
 
-            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16">
+            <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="22">
                 <StackPanel Spacing="10">
-                    <TextBlock Text="配置文件" FontSize="16" FontWeight="SemiBold" Foreground="#1F3864"/>
-                    <TextBlock Text="产品、参考重量、公差和判据都保存在 JSON 文件中，保存后 500 ms 内热加载。"
+                    <TextBlock Text="配置文件" FontSize="16" FontWeight="SemiBold" Foreground="#10233F"/>
+                    <TextBlock Text="产品信息与参考参数保存在 JSON 文件中。修改后可重新加载。"
                                Foreground="#475569" TextWrapping="Wrap"/>
                     <TextBox Text="{Binding StandardsPath}" IsReadOnly="True"/>
-                    <StackPanel Orientation="Horizontal" Spacing="10">
+                    <WrapPanel Orientation="Horizontal" ItemSpacing="10" LineSpacing="8">
                         <Button Content="打开配置文件" Command="{Binding OpenStandardsCommand}" Padding="14,6"/>
                         <Button Content="重新加载" Command="{Binding ReloadStandardsCommand}" Padding="14,6"/>
-                    </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 

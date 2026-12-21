@@ -18,6 +18,8 @@ public sealed class Measurement
     public int? StableStdMg { get; set; }
     public int? PeakMg { get; set; }
     public int? MinMg { get; set; }
+    /// <summary>本段采样时长（信号到下一信号/收尾），来自 MeasurementCurve.DurationMs。</summary>
+    public int? DurationMs { get; set; }
     public MeasurementStatus Status { get; set; } = MeasurementStatus.Valid;
     public int QualityFlags { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;

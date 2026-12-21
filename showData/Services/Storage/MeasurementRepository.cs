@@ -100,24 +100,18 @@ public sealed class MeasurementRepository
         return Convert.ToInt64(result);
     }
 
-    public async Task CompleteSessionAsync(long sessionId, int completed, double meanMg, double stdMg,
-        double rangeMg, double biasMg, bool passed, CancellationToken ct = default)
+    /// <summary>结束会话：只记录结束时刻与条数（不再写统计/判定字段）。</summary>
+    public async Task CompleteSessionAsync(long sessionId, int completed, CancellationToken ct = default)
     {
         await using var conn = new SqliteConnection(_connectionString);
         await conn.OpenAsync(ct);
         var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            UPDATE TestSession SET EndedAt=$end, CompletedCount=$completed,
-                MeanMg=$mean, StdMg=$std, RangeMg=$range, BiasMg=$bias, Passed=$passed
+            UPDATE TestSession SET EndedAt=$end, CompletedCount=$completed
             WHERE Id=$id;
             """;
         cmd.Parameters.AddWithValue("$end", DateTimeOffset.Now.ToString("O"));
         cmd.Parameters.AddWithValue("$completed", completed);
-        cmd.Parameters.AddWithValue("$mean", (long)Math.Round(meanMg));
-        cmd.Parameters.AddWithValue("$std", (long)Math.Round(stdMg));
-        cmd.Parameters.AddWithValue("$range", (long)Math.Round(rangeMg));
-        cmd.Parameters.AddWithValue("$bias", (long)Math.Round(biasMg));
-        cmd.Parameters.AddWithValue("$passed", passed ? 1 : 0);
         cmd.Parameters.AddWithValue("$id", sessionId);
         await cmd.ExecuteNonQueryAsync(ct);
     }
@@ -172,7 +166,7 @@ public sealed class MeasurementRepository
                 curve.Parameters.AddWithValue("$id", id);
                 curve.Parameters.AddWithValue("$interval", 20);
                 curve.Parameters.AddWithValue("$count", m.Curve.Count);
-                curve.Parameters.AddWithValue("$duration", m.Curve[^1].OffsetMs);
+                curve.Parameters.AddWithValue("$duration", m.DurationMs ?? m.Curve[^1].OffsetMs);
                 curve.Parameters.AddWithValue("$encoding", "delta-deflate-v1");
                 curve.Parameters.AddWithValue("$data", data);
                 await curve.ExecuteNonQueryAsync(ct);
@@ -194,7 +188,8 @@ public sealed class MeasurementRepository
         var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT Id, SessionId, SensorId, StandardId, NominalMg, WeightMg, DeviationMg, MeasuredAt,
-                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt
+                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt,
+                   (SELECT DurationMs FROM MeasurementCurve WHERE MeasurementId = Measurement.Id) AS DurationMs
             FROM Measurement ORDER BY Id DESC LIMIT $limit;
             """;
         cmd.Parameters.AddWithValue("$limit", limit);
@@ -210,7 +205,8 @@ public sealed class MeasurementRepository
         var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT Id, SessionId, SensorId, StandardId, NominalMg, WeightMg, DeviationMg, MeasuredAt,
-                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt
+                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt,
+                   (SELECT DurationMs FROM MeasurementCurve WHERE MeasurementId = Measurement.Id) AS DurationMs
             FROM Measurement
             WHERE ($std IS NULL OR StandardId = $std)
               AND ($from IS NULL OR datetime(MeasuredAt) >= datetime($from))
@@ -232,7 +228,8 @@ public sealed class MeasurementRepository
         var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT Id, SessionId, SensorId, StandardId, NominalMg, WeightMg, DeviationMg, MeasuredAt,
-                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt
+                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt,
+                   (SELECT DurationMs FROM MeasurementCurve WHERE MeasurementId = Measurement.Id) AS DurationMs
             FROM Measurement
             WHERE StandardId=$std AND SensorId=$sensor AND Status=0
             ORDER BY Id DESC;
@@ -242,6 +239,51 @@ public sealed class MeasurementRepository
         return await ReadListAsync(cmd, ct);
     }
 
+    /// <summary>
+    /// 导出用：按产品与日期范围取**全部**记录（不分页），并一次性装载曲线。
+    /// 与 <see cref="QueryAsync"/> 的区别是不设 LIMIT，且曲线批量装入而不是逐条查询。
+    /// </summary>
+    public async Task<IReadOnlyList<Measurement>> QueryAllWithCurvesAsync(string? standardId,
+        DateTimeOffset? from, DateTimeOffset? toExclusive, CancellationToken ct = default)
+    {
+        await using var conn = new SqliteConnection(_connectionString);
+        await conn.OpenAsync(ct);
+        var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT Id, SessionId, SensorId, StandardId, NominalMg, WeightMg, DeviationMg, MeasuredAt,
+                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt,
+                   (SELECT DurationMs FROM MeasurementCurve WHERE MeasurementId = Measurement.Id) AS DurationMs
+            FROM Measurement
+            WHERE ($std IS NULL OR StandardId = $std)
+              AND ($from IS NULL OR datetime(MeasuredAt) >= datetime($from))
+              AND ($to IS NULL OR datetime(MeasuredAt) < datetime($to))
+            ORDER BY datetime(MeasuredAt) ASC, Id ASC;
+            """;
+        cmd.Parameters.AddWithValue("$std", (object?)standardId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$from", from is { } f ? f.ToString("O") : DBNull.Value);
+        cmd.Parameters.AddWithValue("$to", toExclusive is { } t ? t.ToString("O") : DBNull.Value);
+        var list = await ReadListAsync(cmd, ct);
+        if (list.Count == 0) return list;
+
+        var curves = new Dictionary<long, byte[]>();
+        var curveCmd = conn.CreateCommand();
+        curveCmd.CommandText = "SELECT MeasurementId, Data FROM MeasurementCurve;";
+        await using (var reader = await curveCmd.ExecuteReaderAsync(ct))
+        {
+            while (await reader.ReadAsync(ct))
+            {
+                if (!reader.IsDBNull(1) && reader.GetValue(1) is byte[] bytes) curves[reader.GetInt64(0)] = bytes;
+            }
+        }
+
+        foreach (var m in list)
+        {
+            if (curves.TryGetValue(m.Id, out var bytes)) m.Curve = CurveCodec.Decode(bytes);
+        }
+
+        return list;
+    }
+
     public async Task<Measurement?> GetAsync(long id, CancellationToken ct = default)
     {
         await using var conn = new SqliteConnection(_connectionString);
@@ -249,7 +291,8 @@ public sealed class MeasurementRepository
         var cmd = conn.CreateCommand();
         cmd.CommandText = """
             SELECT Id, SessionId, SensorId, StandardId, NominalMg, WeightMg, DeviationMg, MeasuredAt,
-                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt
+                   StableMs, SampleCount, StableStdMg, PeakMg, MinMg, Status, QualityFlags, CreatedAt,
+                   (SELECT DurationMs FROM MeasurementCurve WHERE MeasurementId = Measurement.Id) AS DurationMs
             FROM Measurement WHERE Id=$id;
             """;
         cmd.Parameters.AddWithValue("$id", id);
@@ -292,7 +335,8 @@ public sealed class MeasurementRepository
                 MinMg = reader.IsDBNull(12) ? null : reader.GetInt32(12),
                 Status = (MeasurementStatus)reader.GetInt32(13),
                 QualityFlags = reader.GetInt32(14),
-                CreatedAt = DateTimeOffset.Parse(reader.GetString(15))
+                CreatedAt = DateTimeOffset.Parse(reader.GetString(15)),
+                DurationMs = reader.IsDBNull(16) ? null : reader.GetInt32(16)
             });
         }
 

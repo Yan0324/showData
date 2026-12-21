@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using showData.Services;
-using showData.Services.Plc;
+using showData.Services.Sensor;
 using showData.Services.Storage;
 using showData.ViewModels;
 using showData.Views;
@@ -38,23 +38,21 @@ public partial class App : Application
                     services.AddSingleton<AppConfigService>();
                     services.AddSingleton<StandardConfigService>();
                     services.AddSingleton<MeasurementRepository>();
-                    services.AddSingleton<MeasurementEngine>();
-                    services.AddSingleton<IPlcClient>(sp =>
+                    services.AddSingleton<ISensorClient>(sp =>
                     {
-                        var options = sp.GetRequiredService<AppConfigService>().Config.Plc;
-                        return string.Equals(options.Mode, "ModbusTcp", StringComparison.OrdinalIgnoreCase)
-                            ? new ModbusTcpPlcClient(options)
-                            : new SimulatedPlcClient();
+                        var options = sp.GetRequiredService<AppConfigService>().Config.Sensor;
+                        return string.Equals(options.Mode, "ModbusRtu", StringComparison.OrdinalIgnoreCase)
+                            ? new ModbusRtuSensorClient(options)
+                            : new SimulatedSensorClient();
                     });
                     services.AddSingleton<AcquisitionService>();
                     services.AddHostedService(sp => sp.GetRequiredService<AcquisitionService>());
-                    services.AddSingleton<AnalysisService>();
                     services.AddSingleton<TestRunService>();
+                    services.AddSingleton<showData.Services.Export.ExportService>();
                     services.AddSingleton<GpioTriggerService>();
                     services.AddHostedService(sp => sp.GetRequiredService<GpioTriggerService>());
                     services.AddSingleton<TestRunViewModel>();
                     services.AddSingleton<RecordsViewModel>();
-                    services.AddSingleton<AnalysisViewModel>();
                     services.AddSingleton<SettingsViewModel>();
                     services.AddSingleton<MainViewModel>();
                 })

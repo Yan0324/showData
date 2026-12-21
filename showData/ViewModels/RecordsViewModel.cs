@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using showData.Models;
 using showData.Services;
+using showData.Services.Export;
 using showData.Services.Storage;
 
 namespace showData.ViewModels;
@@ -13,11 +14,11 @@ public sealed class MeasurementRow
     public required Measurement Source { get; init; }
     public string ProductText { get; init; } = "-";
     public string TimeText => Source.MeasuredAt.LocalDateTime.ToString("MM-dd HH:mm:ss.fff");
-    public string StandardText => Source.NominalMg is { } n ? $"{n / 1000.0:0.###} g" : "-";
-    public string WeightText => $"{Source.WeightMg / 1000.0:0.000} g";
-    public string DeviationText => Source.DeviationMg is { } d ? $"{d / 1000.0:+0.000;-0.000;0.000} g" : "-";
+    public string DurationText => Source.DurationMs is { } ms ? $"{ms / 1000.0:0.00} s" : "-";
+    public string PointsText => Source.SampleCount?.ToString() ?? "-";
+    public string PeakText => Source.PeakMg is { } p ? $"{p / 1000.0:0.000} g" : "-";
+    public string MinText => Source.MinMg is { } lo ? $"{lo / 1000.0:0.000} g" : "-";
     public string StatusText => Source.StatusText;
-    public string StableText => Source.StableMs is { } ms ? $"{ms / 1000.0:0.00} s" : "-";
 }
 
 public sealed record ProductFilterItem(string? Id, string Name);
@@ -26,6 +27,7 @@ public partial class RecordsViewModel : ViewModelBase
 {
     private readonly MeasurementRepository _repo;
     private readonly StandardConfigService _standards;
+    private readonly ExportService _export;
     private bool _suppressFilterRefresh;
     private bool _initialized;
 
@@ -39,12 +41,15 @@ public partial class RecordsViewModel : ViewModelBase
     [ObservableProperty] private MeasurementRow? _selectedRow;
     [ObservableProperty] private IReadOnlyList<CurvePoint> _selectedCurve = Array.Empty<CurvePoint>();
     [ObservableProperty] private int _selectedTargetMg;
-    [ObservableProperty] private string _detailText = "选择一条记录查看曲线与过程指标";
+    [ObservableProperty] private string _detailText = "选择一条记录查看重量曲线";
+    [ObservableProperty] private string _exportStatus = "";
+    [ObservableProperty] private bool _isExporting;
 
-    public RecordsViewModel(MeasurementRepository repo, StandardConfigService standards)
+    public RecordsViewModel(MeasurementRepository repo, StandardConfigService standards, ExportService export)
     {
         _repo = repo;
         _standards = standards;
+        _export = export;
         _standards.Changed += (_, _) => Dispatcher.UIThread.Post(ReloadProductFilters);
 
         ReloadProductFilters();
@@ -150,6 +155,35 @@ public partial class RecordsViewModel : ViewModelBase
         await RefreshAsync();
     }
 
+    /// <summary>
+    /// 按当前筛选条件导出：JSON（含曲线，供 analysis 前端）+ CSV（汇总，供 Excel）。
+    /// 输出到程序目录 export/，不使用文件对话框。
+    /// </summary>
+    [RelayCommand]
+    private async Task ExportAsync()
+    {
+        if (IsExporting) return;
+        IsExporting = true;
+        ExportStatus = "正在导出…";
+        try
+        {
+            var from = ToOffset(FromDate, endExclusive: false);
+            var to = ToOffset(ToDate, endExclusive: true);
+            var result = await _export.ExportAsync(SelectedProductFilter?.Id, from, to);
+            ExportStatus = result.RecordCount == 0
+                ? $"当前筛选没有记录，已生成空导出 → {Path.GetDirectoryName(result.JsonPath)}"
+                : $"已导出 {result.RecordCount} 条 → {result.JsonPath}（JSON {result.JsonBytes / 1024.0:0.#} KB）";
+        }
+        catch (Exception ex)
+        {
+            ExportStatus = $"导出失败：{ex.Message}";
+        }
+        finally
+        {
+            IsExporting = false;
+        }
+    }
+
     partial void OnSelectedRowChanged(MeasurementRow? value)
     {
         if (value is null) return;
@@ -164,12 +198,15 @@ public partial class RecordsViewModel : ViewModelBase
         {
             SelectedCurve = m.Curve;
             SelectedTargetMg = m.NominalMg ?? 0;
+            var duration = m.DurationMs is { } ms ? $"{ms / 1000.0:0.00} s" : "-";
+            var points = m.SampleCount?.ToString() ?? "-";
+            var peak = m.PeakMg is { } p ? $"{p / 1000.0:0.000} g" : "-";
+            var min = m.MinMg is { } lo ? $"{lo / 1000.0:0.000} g" : "-";
             DetailText =
                 $"产品：{ResolveProductName(m.StandardId)}    时间：{m.MeasuredAt.LocalDateTime:yyyy-MM-dd HH:mm:ss.fff}\n" +
-                $"标准：{(m.NominalMg is { } n ? $"{n / 1000.0:0.000} g" : "-")}    实际：{m.WeightMg / 1000.0:0.000} g\n" +
-                $"偏差：{(m.DeviationMg is { } d ? $"{d / 1000.0:+0.000;-0.000;0.000} g" : "-")}    状态：{m.StatusText}\n" +
-                $"稳定时长：{(m.StableMs is { } ms ? $"{ms / 1000.0:0.00} s" : "-")}    采样点：{m.SampleCount?.ToString() ?? "-"}\n" +
-                $"峰值：{(m.PeakMg is { } p ? $"{p / 1000.0:0.000} g" : "-")}    最小：{(m.MinMg is { } lo ? $"{lo / 1000.0:0.000} g" : "-")}";
+                $"采样时长：{duration}    采样点：{points}\n" +
+                $"峰值：{peak}    最小：{min}\n" +
+                $"状态：{m.StatusText}";
         });
     }
 }

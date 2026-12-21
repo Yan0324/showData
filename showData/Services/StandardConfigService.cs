@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using showData.Models;
 
@@ -9,6 +10,8 @@ public sealed class StandardConfigService : IDisposable
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
+        // 中文保持可读（否则保存后 standards.json 里全是 \uXXXX）
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         WriteIndented = true
     };
 
@@ -105,6 +108,45 @@ public sealed class StandardConfigService : IDisposable
             SchemaVersion = 1,
             Criteria = Criteria,
             Standards = standards.ToList()
+        };
+        Validate(doc);
+        var json = JsonSerializer.Serialize(doc, JsonOptions);
+        var tmp = AppPaths.StandardsFile + ".tmp";
+        await File.WriteAllTextAsync(tmp, json, ct);
+        File.Move(tmp, AppPaths.StandardsFile, overwrite: true);
+        lock (_gate) _doc = doc;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>只更新“空转阈值/起秤重量”，保留其余判据与产品列表；采集进程读取即生效。</summary>
+    public async Task SaveStartWeightAsync(int startWeightMg, CancellationToken ct = default)
+    {
+        var current = Criteria;
+        var criteria = new CriteriaConfig
+        {
+            SigmaLimitG = current.SigmaLimitG,
+            RangeLimitG = current.RangeLimitG,
+            MinSamples = current.MinSamples,
+            EmptyDetectMs = current.EmptyDetectMs,
+            StableBandMg = current.StableBandMg,
+            StableWindowMs = current.StableWindowMs,
+            HoldAfterStableMs = current.HoldAfterStableMs,
+            SlopeLimitMgS = current.SlopeLimitMgS,
+            MaxMeasureMs = current.MaxMeasureMs,
+            StartWeightMg = startWeightMg,
+            MeasureTimeoutMs = current.MeasureTimeoutMs
+        };
+        await SaveCriteriaAsync(criteria, ct);
+    }
+
+    /// <summary>只更新判据与超时，保留现有产品列表。</summary>
+    public async Task SaveCriteriaAsync(CriteriaConfig criteria, CancellationToken ct = default)
+    {
+        var doc = new StandardsDocument
+        {
+            SchemaVersion = 1,
+            Criteria = criteria,
+            Standards = AllStandards.ToList()
         };
         Validate(doc);
         var json = JsonSerializer.Serialize(doc, JsonOptions);

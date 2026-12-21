@@ -2,37 +2,74 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:showData.ViewModels"
         xmlns:views="using:showData.Views"
+        xmlns:controls="using:showData.Controls"
         x:Class="showData.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Width="1200" Height="800"
-        MinWidth="1000" MinHeight="680"
+        Width="1280" Height="820"
+        MinWidth="900" MinHeight="540"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
         CanResize="False"
-        Background="#F5F7FA"
+        Background="#F4F7FB"
         Title="WeighSense">
-    <Grid>
-        <TabControl SelectedIndex="{Binding SelectedTab}" Margin="8">
-            <TabItem Header="测试运行">
-                <views:TestRunView DataContext="{Binding TestRun}"/>
-            </TabItem>
-            <TabItem Header="测量记录">
-                <views:RecordsView DataContext="{Binding Records}"/>
-            </TabItem>
-            <TabItem Header="稳定性分析">
-                <views:AnalysisView DataContext="{Binding Analysis}"/>
-            </TabItem>
-            <TabItem Header="设置">
-                <views:SettingsView DataContext="{Binding Settings}"/>
-            </TabItem>
-        </TabControl>
+    <Window.Styles>
+        <Style Selector="TabItem">
+            <Setter Property="Width" Value="150"/>
+            <Setter Property="Foreground" Value="#A4B9D0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Margin" Value="8,6"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="12,14">
+                        <ContentPresenter Content="{TemplateBinding Header}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabItem:selected">
+            <Setter Property="Background" Value="#1D4F69"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="TabItem:pointerover">
+            <Setter Property="Background" Value="#193858"/>
+        </Style>
+    </Window.Styles>
+    <Grid RowDefinitions="Auto,*,Auto">
+        <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E3EAF2" BorderThickness="0,0,0,1" Padding="26,16">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Border Width="34" Height="34" CornerRadius="10" Background="#12A88E">
+                        <TextBlock Text="W" Foreground="White" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="WeighSense" FontSize="16" FontWeight="Bold" Foreground="#10233F"/>
+                        <TextBlock Text="重量数据工作台" FontSize="11" Foreground="#8190A4"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="●  本机运行" Foreground="#0F8B78" FontSize="12" VerticalAlignment="Center"/>
+                    <Button Content="键盘" Click="OnToggleKeyboard" FontSize="12"/>
+                    <Button Content="重启" Command="{Binding RestartCommand}" FontSize="12"/>
+                    <Button Content="退出" Command="{Binding ExitCommand}" FontSize="12"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="1">
+                    <Border Width="166" HorizontalAlignment="Left" Background="#102540"/>
+                    <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}" TabStripPlacement="Left" Background="Transparent" BorderThickness="0">
+                        <TabItem Header="  ◈  测试运行">
+                            <views:TestRunView DataContext="{Binding TestRun}"/>
+                        </TabItem>
+                        <TabItem Header="  ▤  测量记录">
+                            <views:RecordsView DataContext="{Binding Records}"/>
+                        </TabItem>
+                        <TabItem Header="  ⚙  设置">
+                            <views:SettingsView DataContext="{Binding Settings}"/>
+                        </TabItem>
+                    </TabControl>
+        </Grid>
 
-        <!-- 无系统标题栏；右上角保留退出/重启入口 -->
-        <StackPanel Orientation="Horizontal" Spacing="6"
-                    HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Margin="0,6,14,0">
-            <Button Content="重启" Command="{Binding RestartCommand}" Padding="12,4" FontSize="12"/>
-            <Button Content="退出" Command="{Binding ExitCommand}" Padding="12,4" FontSize="12"/>
-        </StackPanel>
+        <!-- 应用内屏幕输入法：文本框获得焦点时自动出现，kiosk 无系统输入法时用它输入 -->
+        <controls:SoftKeyboard x:Name="Keyboard" Grid.Row="2" IsVisible="False" Margin="8,0,8,8" HorizontalAlignment="Center"/>
     </Grid>
 </Window>

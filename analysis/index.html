@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WeighSense · 重量数据工作台</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">W</span><div><strong>WeighSense</strong><small>重量数据工作台</small></div></div>
+    <div class="source-chip"><span class="pulse"></span><span id="sourceState">等待导入数据</span></div>
+    <nav class="nav" aria-label="主导航">
+      <button class="nav-item active" data-tab="overview"><span>◈</span>数据总览</button>
+      <button class="nav-item" data-tab="explorer"><span>⌁</span>曲线探索</button>
+      <button class="nav-item" data-tab="compare"><span>▦</span>产品对比</button>
+    </nav>
+    <div class="sidebar-foot"><span>●</span> 数据仅在本机处理<br><small>Raw curves · local first</small></div>
+  </aside>
+  <main class="workspace">
+    <header class="topbar"><div><div class="crumb">工作台 <span>/</span> <b id="crumbName">数据总览</b></div><h1 id="pageTitle">重量变化总览</h1><p id="pageSub">按时间查看每一次采集到的原始重量曲线</p></div><div class="top-actions"><span class="date" id="clock"></span><button class="btn ghost" id="demo">体验演示数据</button><button class="btn primary" id="pick">导入 JSON</button><input id="file" type="file" accept=".json,application/json" multiple hidden></div></header>
+    <section class="import-strip" id="drop"><div class="drop-icon" aria-hidden="true">↥</div><div><b>拖入导出文件，立即查看</b><span>支持当前及旧版 JSON 导出文件，多文件自动合并去重</span></div><button class="btn ghost small" id="clear">清空</button></section>
+    <div class="notice" id="error" role="alert"></div>
+    <section class="filters card"><div class="filter-title">筛选范围</div><label>产品<select id="productFilter"><option value="">全部产品</option></select></label><label>起始日期<input id="fromDate" type="date"></label><label>结束日期<input id="toDate" type="date"></label><button class="btn ghost small" id="reset">重置筛选</button><span class="filter-count" id="filterCount">0 条记录</span></section>
+
+    <section class="tab active" id="tab-overview">
+      <div class="kpis" id="overviewKpis"></div>
+      <div class="grid-main"><article class="card chart-card"><div class="card-head"><div><h2>峰值重量随时间</h2><p>每条记录的最高采样值，单位 g</p></div><button class="icon-btn" data-action="save" data-chart="timeline">↓</button></div><div id="timeline" class="chart"></div></article><article class="card chart-card side-chart"><div class="card-head"><div><h2>产品记录构成</h2><p>当前筛选范围</p></div></div><div id="composition" class="chart"></div></article></div>
+      <article class="card table-card"><div class="card-head"><div><h2>最近记录</h2><p>选择一行查看完整原始曲线</p></div><input id="search" class="search" aria-label="搜索产品或记录 ID" placeholder="搜索产品或记录 ID"></div><div class="table-wrap"><table><thead><tr><th>记录时间</th><th>产品</th><th>峰值</th><th>最小值</th><th>采样时长</th><th>采样点</th></tr></thead><tbody id="recordRows"></tbody></table></div><div class="pager" id="pager"></div></article>
+      <article class="card detail-card"><div class="card-head"><div><h2 id="detailTitle">原始曲线</h2><p id="detailMeta">从上方选择一条记录</p></div><span class="raw-badge">RAW DATA</span></div><div id="detailChart" class="chart detail-chart"></div></article>
+    </section>
+
+    <section class="tab" id="tab-explorer">
+      <div class="toolbar card"><label>产品<select id="exploreProduct"></select></label><label>叠加曲线<select id="overlayCount"><option>8</option><option>16</option><option>32</option><option>60</option><option value="all">全部</option></select></label><span class="toolbar-note">曲线按触发时刻对齐，只呈现采集到的重量变化</span></div>
+      <div class="kpis" id="exploreKpis"></div><article class="card chart-card"><div class="card-head"><div><h2>原始重量曲线叠加</h2><p>横轴为触发后的时间，纵轴为重量</p></div><button class="icon-btn" data-action="save" data-chart="overlay">↓</button></div><div id="overlay" class="chart tall"></div></article>
+      <div class="grid-main"><article class="card chart-card"><div class="card-head"><div><h2>峰值分布</h2><p>用于观察产品重量范围</p></div></div><div id="histogram" class="chart tiny"></div></article><article class="card chart-card"><div class="card-head"><div><h2>采样时长</h2><p>每次记录的完整时长</p></div></div><div id="duration" class="chart tiny"></div></article></div>
+    </section>
+
+    <section class="tab" id="tab-compare"><div class="kpis" id="compareKpis"></div><div class="grid-main"><article class="card chart-card"><div class="card-head"><div><h2>产品峰值分布</h2><p>按产品查看原始峰值区间</p></div></div><div id="boxplot" class="chart tall"></div></article><article class="card chart-card"><div class="card-head"><div><h2>平均采样时长</h2><p>单位 ms</p></div></div><div id="productDuration" class="chart tall"></div></article></div><article class="card table-card"><div class="card-head"><div><h2>产品摘要</h2><p>每个产品的采集覆盖情况</p></div></div><div class="table-wrap"><table><thead><tr><th>产品</th><th>记录数</th><th>峰值均值</th><th>峰值范围</th><th>平均时长</th><th>平均采样点</th></tr></thead><tbody id="productRows"></tbody></table></div></article></section>
+    <footer>WeighSense · 原始曲线浏览器 <span id="meta"></span></footer>
+  </main>
+</div>
+<script src="echarts.min.js"></script><script src="data.js"></script><script src="app.js"></script>
+</body></html>

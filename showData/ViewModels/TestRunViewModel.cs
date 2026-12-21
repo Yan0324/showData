@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using showData.Models;
 using showData.Services;
+using showData.Services.Sensor;
 using showData.Services.Storage;
 
 namespace showData.ViewModels;
@@ -16,7 +17,6 @@ public partial class TestRunViewModel : ViewModelBase
     private readonly MeasurementRepository _repo;
     private DateTimeOffset _lastUiUpdate;
     private int _recordedCount;
-    private readonly List<double> _sessionWeights = new();
 
     public ObservableCollection<TestStandard> Products { get; } = new();
     public ObservableCollection<MeasurementRow> Recent { get; } = new();
@@ -24,16 +24,9 @@ public partial class TestRunViewModel : ViewModelBase
     [ObservableProperty] private TestStandard? _selectedProduct;
     [ObservableProperty] private string _currentWeightText = "—";
     [ObservableProperty] private string _statusText = "等待开始";
-    [ObservableProperty] private string _progressText = "已记录 0 袋";
-    [ObservableProperty] private double _progressValue;
-    [ObservableProperty] private string _meanText = "-";
-    [ObservableProperty] private string _stdText = "-";
-    [ObservableProperty] private string _rangeText = "-";
-    [ObservableProperty] private string _biasText = "-";
-    [ObservableProperty] private string _countText = "-";
-    [ObservableProperty] private string _verdictText = "—";
+    [ObservableProperty] private string _progressText = "已记录 0 条";
+    [ObservableProperty] private string _countText = "0";
     [ObservableProperty] private bool _isRunning;
-    [ObservableProperty] private bool _isPassed;
     [ObservableProperty] private IReadOnlyList<CurvePoint> _curvePoints = Array.Empty<CurvePoint>();
     [ObservableProperty] private int _targetMg;
 
@@ -69,9 +62,6 @@ public partial class TestRunViewModel : ViewModelBase
     partial void OnSelectedProductChanged(TestStandard? value)
     {
         TargetMg = value?.NominalMg ?? 0;
-        MeanText = StdText = RangeText = BiasText = "-";
-        VerdictText = "—";
-        IsPassed = false;
     }
 
     private async Task LoadRecentAsync()
@@ -84,7 +74,7 @@ public partial class TestRunViewModel : ViewModelBase
         });
     }
 
-    private void OnSample(object? sender, PlcReading reading)
+    private void OnSample(object? sender, SensorReading reading)
     {
         if (!IsRunning) return;
         var now = DateTimeOffset.Now;
@@ -96,12 +86,7 @@ public partial class TestRunViewModel : ViewModelBase
 
     private void OnProgress(object? sender, TestRunProgress p)
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            ProgressText = p.Total > 0 ? $"{p.Completed} / {p.Total}" : $"已记录 {p.Completed} 袋";
-            if (p.Total > 0) ProgressValue = p.Completed * 100.0 / p.Total;
-            StatusText = p.Message;
-        });
+        Dispatcher.UIThread.Post(() => StatusText = p.Message);
     }
 
     private void OnMeasurement(object? sender, Measurement m)
@@ -111,34 +96,21 @@ public partial class TestRunViewModel : ViewModelBase
             Recent.Insert(0, new MeasurementRow { Source = m });
             while (Recent.Count > 50) Recent.RemoveAt(Recent.Count - 1);
             CurvePoints = m.Curve;
-            VerdictText = m.StatusText;
-            IsPassed = m.Status == MeasurementStatus.Valid;
             _recordedCount++;
-            ProgressText = $"已记录 {_recordedCount} 袋";
-            if (m.Status == MeasurementStatus.Valid)
-            {
-                _sessionWeights.Add(m.WeightMg / 1000.0);
-                UpdateLiveStats();
-            }
+            ProgressText = $"已记录 {_recordedCount} 条";
+            CountText = _recordedCount.ToString();
         });
     }
 
-    private void OnSessionCompleted(object? sender,
-        (TestStandard Product, int Count, double Mean, double Std, double Range, double Bias, bool Passed) e)
+    private void OnSessionCompleted(object? sender, int count)
     {
         Dispatcher.UIThread.Post(() =>
         {
             IsRunning = false;
             OnPropertyChanged(nameof(IsNotRunning));
-            MeanText = e.Count == 0 ? "-" : $"{e.Mean:0.000} g";
-            StdText = e.Count < 2 ? "-" : $"{e.Std:0.000} g";
-            RangeText = e.Count == 0 ? "-" : $"{e.Range:0.000} g";
-            BiasText = e.Count == 0 ? "-" : $"{e.Bias:+0.000;-0.000;0.000} g";
-            VerdictText = $"已记录 {e.Count} 袋";
-            IsPassed = false;
-            CountText = e.Count.ToString();
+            CountText = count.ToString();
             CurrentWeightText = "—";
-            StatusText = e.Count == 0 ? "已停止，未记录到产品" : "已停止记录";
+            StatusText = count == 0 ? "已停止，未记录到数据" : "已停止记录";
         });
     }
 
@@ -151,34 +123,11 @@ public partial class TestRunViewModel : ViewModelBase
         Recent.Clear();
         CurrentWeightText = "—";
         _recordedCount = 0;
-        _sessionWeights.Clear();
         CurvePoints = Array.Empty<CurvePoint>();
-        ProgressText = "已记录 0 袋";
-        StatsReset();
-        StatusText = "开始记录，等待产品…";
+        ProgressText = "已记录 0 条";
+        CountText = "0";
+        StatusText = "开始记录，等待信号…";
         _testRun.Start(SelectedProduct);
-    }
-
-    private void StatsReset()
-    {
-        MeanText = StdText = RangeText = BiasText = "-";
-        CountText = "-";
-        VerdictText = "—";
-        IsPassed = false;
-    }
-
-    private void UpdateLiveStats()
-    {
-        if (_sessionWeights.Count == 0) return;
-        var mean = _sessionWeights.Average();
-        var std = _sessionWeights.Count >= 2 ? AnalysisService.SampleStd(_sessionWeights) : 0;
-        var range = _sessionWeights.Max() - _sessionWeights.Min();
-        var nominal = SelectedProduct?.NominalG ?? 0;
-        MeanText = $"{mean:0.000} g";
-        StdText = _sessionWeights.Count >= 2 ? $"{std:0.000} g" : "-";
-        RangeText = $"{range:0.000} g";
-        BiasText = $"{mean - nominal:+0.000;-0.000;0.000} g";
-        CountText = _sessionWeights.Count.ToString();
     }
 
     [RelayCommand]

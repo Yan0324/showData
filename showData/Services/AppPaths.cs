@@ -40,6 +40,12 @@ public static class AppPaths
     public static string StandardsFile => Path.Combine(ConfigDirectory, "standards.json");
     public static string AppConfigFile => Path.Combine(ConfigDirectory, "appsettings.json");
 
+    /// <summary>
+    /// 导出目录：程序目录下的 export/。用固定目录而不是文件选择对话框，
+    /// 因为 kiosk 环境（无 xdg-desktop-portal）下系统文件选择器常常不可用。
+    /// </summary>
+    public static string ExportDirectory => Path.Combine(AppContext.BaseDirectory, "export");
+
     public static void EnsureCreated()
     {
         Directory.CreateDirectory(ConfigDirectory);

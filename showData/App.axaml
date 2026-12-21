@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="showData.App"
              xmlns:local="using:showData"
-             RequestedThemeVariant="Default">
+             RequestedThemeVariant="Light">
              <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
     <Application.DataTemplates>
@@ -11,5 +11,46 @@
 
     <Application.Styles>
         <FluentTheme />
+        <Style Selector="Window">
+            <Setter Property="Background" Value="#F4F7FB"/>
+            <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei"/>
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="#D9E3ED"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="Padding" Value="13,7"/>
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="BorderBrush" Value="#D9E3ED"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="BorderBrush" Value="#D9E3ED"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="20,11"/>
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#12A88E"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#12A88E"/>
+        </Style>
+        <Style Selector="TextBlock.tableHeader">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#8190A4"/>
+        </Style>
+        <Style Selector="TextBlock.tableCell">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#52657E"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
     </Application.Styles>
 </Application>
